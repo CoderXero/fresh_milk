@@ -53,6 +53,12 @@ app.include_router(payments.router)
 app.include_router(audit.router)
 
 
+@app.get("/")
+async def root():
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse("/auth/login")
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok"}
