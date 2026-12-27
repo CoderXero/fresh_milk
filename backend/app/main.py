@@ -44,6 +44,10 @@ app.add_middleware(
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
+# UI router FIRST so / dashboard takes precedence over /static
+from .routers import ui
+app.include_router(ui.router)
+
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(towns.router)
