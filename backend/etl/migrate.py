@@ -222,8 +222,8 @@ def main() -> None:
                   (town_id, minimum, maximum, intercept, constant, intercept_min, intercept_max,
                    price_fat, price_snf, market_premium, tank_premium, cost_per_kilometre,
                    kg_to_litres, grade_a_amount, grade_a_percent, grade_b_amount, grade_b_percent,
-                   grade_c_amount, grade_c_percent)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                   grade_c_amount, grade_c_percent, grade_d_amount, grade_e_amount, grade_f_amount)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                 ON CONFLICT (town_id) DO NOTHING
             """, (tid, _num(r.get("Minimum"), 750), _num(r.get("Maximum"), 6000),
                   _num(r.get("Intercept"), 168.0107), _num(r.get("Constant"), 0.025262),
@@ -233,7 +233,7 @@ def main() -> None:
                   _num(r.get("KgToLitres"), KG_TO_LITRES), _int(r.get("GradeAAmount")),
                   _num(r.get("GradeAPercent"), 0.103), _int(r.get("GradeBAmount"), 50001),
                   _num(r.get("GradeBPercent"), 0.04), _int(r.get("GradeCAmount"), 200001),
-                  _num(r.get("GradeCPercent"), -0.04)))
+                  _num(r.get("GradeCPercent"), -0.04), 0, 0, 0))
         conn.commit()
         print(f"[5] settings: {len(data['sysSettings'])}")
 

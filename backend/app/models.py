@@ -110,7 +110,7 @@ class Period(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    town_id: Mapped[int] = mapped_column(BigInteger, ForeignKey(f"{SCHEMA}.towns.id"), nullable=False)
+    town_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey(f"{SCHEMA}.towns.id"), nullable=True)
     year: Mapped[int] = mapped_column(BigInteger, nullable=False)
     month: Mapped[int] = mapped_column(BigInteger, nullable=False)
     label: Mapped[str | None] = mapped_column(String(16), nullable=True)

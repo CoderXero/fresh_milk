@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import calendar
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,7 +41,11 @@ class _SettingsProxy:
         if name == "_row":
             raise AttributeError(name)
         if self._row is not None:
-            return getattr(self._row, name)
+            v = getattr(self._row, name)
+            # coerce Numeric/Decimal → float so calc.py stays pure-float
+            if isinstance(v, Decimal):
+                return float(v)
+            return v
         return _DEFAULT_SETTINGS.get(name, 0)
 
 
