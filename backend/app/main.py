@@ -58,15 +58,10 @@ app.include_router(settings_router.router)
 app.include_router(reports.router)
 app.include_router(payments.router)
 app.include_router(audit.router)
-app.include_router(ui.router)
+app.include_router(ui.router)  # ui.router defines @router.get("/") which takes precedence
 
-
-@app.get("/")
-async def root():
-    from fastapi.responses import RedirectResponse, JSONResponse
-    # If a session cookie survived the OIDC round-trip, show a tiny
-    # dashboard; otherwise kick to login.
-    return JSONResponse({"status": "ok", "hint": "GET /auth/me to confirm identity; reports under /reports/"})
+# Legacy root route moved to ui.router; this is a fallback for health checks only
+# (removed the JSON root that was shadowing ui.router.dashboard)
 
 
 @app.get("/health")
