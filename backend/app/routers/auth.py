@@ -32,11 +32,6 @@ async def login(request: Request):
     # stash for the callback (signed lightly; fine for this deployment
     request.state.oauth_state = state
     request.state.oauth_verifier = verifier
-    resp = RedirectResponse("/", status_code=302)
-    # store verifier/state in a short-lived cookie for the callback
-    resp.set_cookie("oauth_state", state, httponly=True, samesite="lax", max_age=600)
-    resp.set_cookie("oauth_verifier", verifier, httponly=True, samesite="lax", max_age=600)
-
     disc = await _discovery()
     authorize_url = disc["authorization_endpoint"]
     params = {
@@ -48,7 +43,11 @@ async def login(request: Request):
         "code_challenge": challenge,
         "code_challenge_method": "S256",
     }
-    return RedirectResponse(f"{authorize_url}?{urlencode(params)}", status_code=302)
+    resp = RedirectResponse(f"{authorize_url}?{urlencode(params)}", status_code=302)
+    # store verifier/state in a short-lived cookie for the callback
+    resp.set_cookie("oauth_state", state, httponly=True, samesite="lax", max_age=600)
+    resp.set_cookie("oauth_verifier", verifier, httponly=True, samesite="lax", max_age=600)
+    return resp
 
 
 async def _discovery():
