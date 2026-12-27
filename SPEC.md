@@ -460,7 +460,257 @@ Acceptance criteria (must all pass):
 7. **Report parity** — each §7 endpoint returns figures matching the legacy Crystal output for
    a chosen month.
 
-## 11. Open questions (for customer sign-off)
+## 11. UI design (admin & user interfaces)
+
+The legacy VB6 desktop app had separate forms for data entry and reporting.
+The modern replacement is a **server-rendered HTML UI** (no SPA, no build step) served alongside
+the REST API, using Jinja2 templates and minimal vanilla JS for interactivity.
+
+### 11.1 Layout & navigation
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  Farm Milk · [Town ▼] · [Period ▼]     [username] [logout]  │
+├─────────────────────────────────────────────────────────────┤
+│  [Dashboard] [Suppliers] [Deliveries] [Bacteria]          │
+│  [Adjustments] [Reports] [Settings] [Audit]  (admin only)   │
+└─────────────────────────────────────────────────────────────┘
+```
+
+- **Top bar**: global town selector + period selector (persisted in session/localStorage).
+  Admin sees "Settings" and "Audit"; worker sees only the first five.
+- **No build tools**: single `static/` dir with one CSS file (`app.css`), zero JS frameworks.
+- **Server-rendered pages** (Jinja2), not a React/Vue SPA. Forms POST to the API,
+  responses redirect or re-render with flash messages.
+
+### 11.2 Dashboard (`/`)
+
+| Section | Worker | Admin | Notes |
+|---|---|---|---|
+| Current period summary | ✓ | ✓ | total litres, total suppliers, open/closed status |
+| Quick links | ✓ | ✓ | "New delivery", "New bacteria reading" |
+| Recent audit entries | — | last 10 | `GET /audit-log?limit=10` |
+| Supplier count | ✓ | ✓ | `GET /suppliers?town=` count |
+| Period status | ✓ | ✓ | open → "entry open", closed → "locked" |
+
+**Data source**: aggregate queries on `supplies`, `periods`, `audit_log`.
+
+### 11.3 Suppliers list (`/suppliers`)
+
+| Column | Worker | Admin | Notes |
+|---|---|---|---|
+| Town | ✓ | ✓ | from `towns.name` |
+| Farm name | ✓ | ✓ | |
+| Contact / phone | ✓ | ✓ | |
+| Monthly limit | — | ✓ | `monthly_delivery_limit` |
+| Surplus mode | — | ✓ | `surplus_mode` (fixed/percentage) |
+| Actions | view | view / edit / delete | edit/delete admin-only | `GET /suppliers/{id}`, `PUT`, `DELETE` |
+
+**Filters**: town dropdown (from top bar), search by farm name.
+
+**Create/edit form** (admin): all `suppliers` columns from §2, including
+`transport_rate_per_litre`, `tank_rent_mode`, `surplus_*`, `monthly_delivery_limit`.
+Validation: `legacy_account_number` unique per town; `transport_rate_per_litre` ≥ 0.
+
+**Unions tab** (on supplier detail): list `memberships` for the supplier; add/remove union
+membership (admin).
+
+### 11.4 Deliveries / supplies (`/supplies`)
+
+| Column | Worker | Admin | Notes |
+|---|---|---|---|
+| Date | ✓ | ✓ | `delivered_on` |
+| Supplier | ✓ | ✓ | |
+| Receipt # | ✓ | ✓ | `receipt_number` |
+| Milk (kg) | ✓ | ✓ | `milk_kg` |
+| Butter fat % | ✓ | ✓ | `butter_fat_pct` |
+| SNF % | ✓ | ✓ | `snf_pct` |
+| Actions | view | view / edit / delete | edit/delete admin-only |
+
+**Filters**: period (from top bar), supplier dropdown, date range.
+
+**Create/edit form** (admin or worker depending on role): date, supplier, receipt_number,
+milk_kg, butter_fat_pct, snf_pct. Derived fields (`milk_litres`, `butter_fat_kg`, `snf_kg`)
+computed server-side on insert (§2.1) and displayed read-only.
+
+**Bulk entry**: not in v1; single-row forms only.
+
+### 11.5 Bacteria readings (`/bacteria`)
+
+| Column | Worker | Admin | Notes |
+|---|---|---|---|
+| Date | ✓ | ✓ | `taken_on` |
+| Supplier | ✓ | ✓ | |
+| Reading 1–4 | ✓ | ✓ | `reading_1..4` |
+| Litres 1–4 | ✓ | ✓ | `litres_1..4` |
+| Geo mean | ✓ | ✓ | computed, read-only |
+| Grade | ✓ | ✓ | computed, read-only (A/B/C) |
+| Actions | view | view / edit / delete | |
+
+**Filters**: period, supplier, date range.
+
+**Create/edit form**: date, supplier, four reading slots (integers), four litres slots.
+`geo_mean` and `grade` computed on save (§5.3); displayed read-only after save.
+
+### 11.6 Adjustments (`/adjustments`)
+
+| Column | Worker | Admin | Notes |
+|---|---|---|---|
+| Date | ✓ | ✓ | `created_at` |
+| Supplier | ✓ | ✓ | |
+| Kind | ✓ | ✓ | `union`, `manual`, `transport`, `surplus`, `payment`, `bonus`, `cash_advance` |
+| Description | ✓ | ✓ | |
+| Amount | ✓ | ✓ | negative = deduction |
+| Actions | view | view / edit / delete | |
+
+**Filters**: period, supplier, kind.
+
+**Create/edit form** (admin): period, supplier, kind dropdown, description, amount.
+Negative amounts allowed (deductions).
+
+**Worker view**: read-only list, no edit form.
+
+### 11.7 Reports (`/reports`)
+
+A directory page listing all 14 reports from §7. Each report link
+opens a **server-rendered HTML table** (not JSON) that mirrors the legacy Crystal layout:
+
+- **Milk Statement** (`/reports/statement`): full §5 calc per supplier; columns: farm, L, Fat, SNF,
+  plus_bonus, deductions, net_amount.
+- **Farmer's listing** (`/reports/farmers`): farm name, town, contact, phone.
+- **Milk Delivery** (`/reports/deliveries`): date, supplier, receipt, kg.
+- **Bacteria Count** (`/reports/bacteria`): supplier, readings 1–4, geo_mean, grade.
+- **Average Prices** (`/reports/average-prices`): supplier, average_price per litre.
+- **Management Summary** (`/reports/management-summary`): totals across suppliers.
+- **Bank Account Details** (`/reports/bank-details`): farm, bank_account, bank_name.
+- **Union Deductions** (`/reports/union-deductions`): supplier, union, contribution.
+- **Daily Intake** (`/reports/daily-intake`): date, total litres.
+- **Premier Accounting** (`/reports/premier`): suppliers with TotalLitres > 1.
+- **Additions/Deductions** (`/reports/adjustments`): supplier, kind, amount.
+- **Daily Deliveries** (`/reports/daily-deliveries`): date, supplier, kg (filtered by `?date=`).
+- **Deductions Description** (`/reports/deductions`): supplier, description, amount.
+- **Transport Levy** (`/reports/transport`): supplier, transport_rate_per_litre.
+
+**Period/town selectors** at the top of each report page (from global state).
+
+**Export**: each report page has a "Download CSV" link (server-side CSV generation, not JS).
+
+### 11.8 Settings (`/settings`) — admin only
+
+**Per-town settings form** (one row per town, §2 schema):
+
+- Minimum/maximum delivery limits, intercept/constant for volume premium,
+  grade thresholds (`grade_a/b/c_amount`, `grade_a/b/c_percent`), pricing (`price_fat`, `price_snf`),
+  `market_premium`, `tank_premium`, `kg_to_litres`.
+- Company info: `company_name`, `company_contacts`, `po_box`, `physical_address`,
+  `phone_numbers`, `fax_numbers`, `email`, `www`, `signature` (image upload → stored as base64
+  in `settings.signature` (or file path; see §11.9).
+- **Validation**: numeric fields validated client-side (HTML5 `type="number"` + `step`),
+  server-side (Pydantic).
+- **Town selector**: dropdown; settings saved per town.
+- **Save**: `PUT /settings?town=` with JSON body.
+
+### 11.9 Audit log (`/audit-log`) — admin only
+
+| Column | Notes |
+|---|---|
+| Timestamp | `at` |
+| Actor | `actor_name` (from `users`) |
+| Event | `event` (e.g. `supply_created`, `period_closed`) |
+| Detail | `detail` (JSON, rendered as key-value table) |
+
+**Filters**: date range, actor, event.
+
+**Pagination**: 50 rows per page; prev/next links.
+
+### 11.10 Period management (`/periods`) — admin only
+
+| Column | Notes |
+|---|---|
+| Label | e.g. "2010-07" |
+| Status | open / closed |
+| Actions | close / reopen (admin), view supplies |
+
+**Close period**: `POST /periods/{id}/close` → `status='closed'`, audit entry.
+**Reopen period**: `POST /periods/{id}/reopen` → `status='open'`, audit entry.
+
+### 11.11 Role-based visibility
+
+| Page | Worker | Admin | Notes |
+|---|---|---|---|
+| Dashboard | ✓ | ✓ | |
+| Suppliers | view | full CRUD | |
+| Deliveries | view + create | full CRUD | |
+| Bacteria | view + create | full CRUD | |
+| Adjustments | view | full CRUD | |
+| Reports | ✓ | ✓ | all 14 reports |
+| Settings | — | ✓ | |
+| Audit | — | ✓ | |
+| Periods | — | ✓ | |
+
+**Implementation**: Jinja2 template conditional (`{% if role == "admin" %}...{% endif %}`);
+API routes enforce `require_scopes("farm.admin")` or `require_scopes("farm.worker")`.
+
+### 11.12 Static assets & styling
+
+```
+backend/
+  app/
+    templates/
+      base.html       # top bar, nav, flash messages
+      dashboard.html
+      suppliers/
+        list.html
+        detail.html
+        form.html
+      supplies/
+        list.html
+        form.html
+      bacteria/
+        list.html
+        form.html
+      adjustments/
+        list.html
+        form.html
+      reports/
+        statement.html
+        farmers.html
+        ... (one per report)
+      settings.html
+      audit.html
+      periods.html
+    static/
+      app.css         # single stylesheet, no frameworks
+```
+
+**CSS design**: minimal, legible, mobile-friendly. System font stack (`system-ui, sans-serif`),
+muted colors (grays, one accent for primary actions), generous padding (1rem), readable font sizes
+(16px base, 1.2rem for headers). No dark mode in v1.
+
+**Flash messages**: server sets `?flash=success` or `?flash=error` in redirect URL;
+`base.html` renders a colored banner.
+
+**Forms**: standard HTML forms (no AJAX in v1); POST to API endpoints; redirect on success.
+
+### 11.13 CSV export
+
+Each report page includes a "Download CSV" link → `GET /reports/{name}/csv` →
+server-side CSV generation (Python `csv.DictWriter`), `Content-Disposition: attachment`.
+
+**Implementation**: new route per report (`/reports/statement/csv`, `/reports/farmers/csv`, etc.),
+or a single `/reports/{name}/csv` dispatcher that calls the same query as the HTML version
+and formats as CSV.
+
+### 11.14 Out of scope for v1
+
+- **Bulk data entry** (CSV import for supplies/bacteria): future.
+- **PDF export** (Crystal-parity PDFs): future, using WeasyPrint.
+- **Real-time collaboration** (two users editing same period): not needed; optimistic locking via
+  `updated_at` timestamp on `supplies`/`bacteria`/`adjustments` (optional v1.1).
+- **Mobile app**: web UI is responsive; native app out of scope.
+- **Email notifications** (period close, supplier alerts): future.
+
+## 12. Open questions (for customer sign-off)
 
 Carried from `analysis.md` §10; these are the only genuinely ambiguous items:
 
