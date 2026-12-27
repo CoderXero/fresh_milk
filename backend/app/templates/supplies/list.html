@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Deliveries — Farm Milk{% endblock %}
+
+{% block content %}
+<h1>Deliveries</h1>
+
+<p>
+    <a href="/supplies/new" class="btn btn-primary">New Delivery</a>
+</p>
+
+<table>
+    <thead>
+        <tr>
+            <th>Date</th>
+            <th>Supplier</th>
+            <th>Receipt #</th>
+            <th>Milk (kg)</th>
+            <th>Fat %</th>
+            <th>SNF %</th>
+            {% if user and user.role == 'admin' %}
+            <th>Actions</th>
+            {% endif %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for s in supplies %}
+        <tr>
+            <td>{{ s.delivered_on }}</td>
+            <td>{{ s.supplier_name }}</td>
+            <td>{{ s.receipt_number or '—' }}</td>
+            <td>{{ s.milk_kg }}</td>
+            <td>{{ s.butter_fat_pct }}</td>
+            <td>{{ s.snf_pct }}</td>
+            {% if user and user.role == 'admin' %}
+            <td>
+                <a href="/supplies/{{ s.id }}/edit" class="btn btn-sm btn-secondary">Edit</a>
+            </td>
+            {% endif %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% if not supplies %}
+<p>No deliveries found for this period.</p>
+{% endif %}
+{% endblock %}

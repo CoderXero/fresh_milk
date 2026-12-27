@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Suppliers — Farm Milk{% endblock %}
+
+{% block content %}
+<h1>Suppliers</h1>
+
+<p>
+    <a href="/suppliers/new" class="btn btn-primary">New Supplier</a>
+</p>
+
+<table>
+    <thead>
+        <tr>
+            <th>Town</th>
+            <th>Farm Name</th>
+            <th>Contact</th>
+            <th>Phone</th>
+            {% if user and user.role == 'admin' %}
+            <th>Monthly Limit</th>
+            <th>Actions</th>
+            {% endif %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for s in suppliers %}
+        <tr>
+            <td>{{ s.town_name }}</td>
+            <td><a href="/suppliers/{{ s.id }}">{{ s.farm_name }}</a></td>
+            <td>{{ s.contact or '—' }}</td>
+            <td>{{ s.phone_number or '—' }}</td>
+            {% if user and user.role == 'admin' %}
+            <td>{{ s.monthly_delivery_limit }}</td>
+            <td>
+                <a href="/suppliers/{{ s.id }}/edit" class="btn btn-sm btn-secondary">Edit</a>
+            </td>
+            {% endif %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% if not suppliers %}
+<p>No suppliers found.</p>
+{% endif %}
+{% endblock %}

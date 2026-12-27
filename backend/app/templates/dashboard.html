@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — Farm Milk{% endblock %}
+
+{% block content %}
+<h1>Dashboard</h1>
+
+<div class="card">
+    <h3>Current Period: {{ period.label if period else "No period" }}</h3>
+    <p>
+        Status: <span class="badge badge-{{ 'success' if period and period.status == 'closed' else 'warning' }}">
+        {{ period.status if period else '—' }}
+    </span>
+    </p>
+    <p>Total suppliers: <strong>{{ supplier_count }}</strong></p>
+    <p>Total supplies this period: <strong>{{ supply_count }}</strong></p>
+</div>
+
+{% if user and user.role == 'admin' %}
+<div class="card">
+    <h3>Recent Audit Log</h3>
+    {% if audit_entries %}
+    <table>
+        <thead>
+            <tr><th>Time</th><th>Actor</th><th>Event</th></tr>
+        </thead>
+        <tbody>
+            {% for entry in audit_entries %}
+            <tr>
+                <td>{{ entry.at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td>{{ entry.actor_name or entry.actor_sub }}</td>
+                <td>{{ entry.event }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>No recent audit entries.</p>
+    {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+    <h3>Quick Links</h3>
+    <p>
+        <a href="/supplies/new" class="btn btn-primary">New Delivery</a>
+        <a href="/bacteria/new" class="btn btn-secondary">New Bacteria Reading</a>
+    </p>
+</div>
+{% endblock %}

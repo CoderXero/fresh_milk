@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Farm Milk{% endblock %}</title>
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/" class="brand">Farm Milk</a>
+            <div class="nav-controls">
+                <form method="get" action="/towns" class="inline-form">
+                    <select name="town" onchange="this.form.submit()">
+                        {% for t in towns %}
+                        <option value="{{ t.id }}" {% if town_id == t.id %}selected{% endif %}>{{ t.name }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                <form method="get" action="/periods" class="inline-form">
+                    <select name="period" onchange="this.form.submit()">
+                        {% for p in periods %}
+                        <option value="{{ p.id }}" {% if period_id == p.id %}selected{% endif %}>{{ p.label }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                {% if user %}
+                <span class="user-info">{{ user.username }} ({{ user.role }})</span>
+                <form method="post" action="/auth/logout" class="inline-form">
+                    <button type="submit" class="btn-link">Logout</button>
+                </form>
+                {% endif %}
+            </div>
+        </nav>
+        <nav class="main-nav">
+            <a href="/">Dashboard</a>
+            <a href="/suppliers">Suppliers</a>
+            <a href="/supplies">Deliveries</a>
+            <a href="/bacteria">Bacteria</a>
+            <a href="/adjustments">Adjustments</a>
+            <a href="/reports">Reports</a>
+            {% if user and user.role == 'admin' %}
+            <a href="/settings">Settings</a>
+            <a href="/audit-log">Audit</a>
+            <a href="/periods">Periods</a>
+            {% endif %}
+        </nav>
+    </header>
+
+    <main>
+        {% if flash %}
+        <div class="flash flash-{{ flash.type }}">
+            {{ flash.message }}
+        </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+        <p>&copy; 2025 Farm Milk Supplier Payment System</p>
+    </footer>
+</body>
+</html>
