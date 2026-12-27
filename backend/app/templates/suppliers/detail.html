@@ -5,47 +5,44 @@
 {% block content %}
 <h1>{{ supplier.farm_name }}</h1>
 
-<div class="card">
-    <h3>Details</h3>
-    <table>
-        <tr><th>Town</th><td>{{ supplier.town_name }}</td></tr>
-        <tr><th>Contact</th><td>{{ supplier.contact or '—' }}</td></tr>
-        <tr><th>Phone</th><td>{{ supplier.phone_number or '—' }}</td></tr>
-        <tr><th>Address</th><td>{{ supplier.farm_address or '—' }}</td></tr>
-        <tr><th>Transport Rate</th><td>{{ supplier.transport_rate_per_litre }} /L</td></tr>
-        <tr><th>Monthly Limit</th><td>{{ supplier.monthly_delivery_limit }} L</td></tr>
-        <tr><th>Surplus Mode</th><td>{{ supplier.surplus_mode }}</td></tr>
-    </table>
+<div class="detail-grid">
+    <div class="detail-section">
+        <h3>Contact</h3>
+        <dl>
+            <dt>Town</dt>
+            <dd>{{ town.name if town else '—' }}</dd>
+            <dt>Contact Person</dt>
+            <dd>{{ supplier.contact or '—' }}</dd>
+            <dt>Phone</dt>
+            <dd>{{ supplier.phone_number or '—' }}</dd>
+        </dl>
+    </div>
+
+    <div class="detail-section">
+        <h3>Banking</h3>
+        <dl>
+            <dt>Bank Account</dt>
+            <dd>{{ supplier.bank_account or '—' }}</dd>
+            <dt>Bank Name</dt>
+            <dd>{{ supplier.bank_name or '—' }}</dd>
+            <dt>Bank Branch</dt>
+            <dd>{{ supplier.bank_branch or '—' }}</dd>
+        </dl>
+    </div>
+
+    <div class="detail-section">
+        <h3>Settings</h3>
+        <dl>
+            <dt>Transport Rate (per litre)</dt>
+            <dd>{{ supplier.transport_rate_per_litre }}</dd>
+            <dt>Monthly Delivery Limit</dt>
+            <dd>{{ supplier.monthly_delivery_limit }}</dd>
+        </dl>
+    </div>
 </div>
 
-{% if user and user.role == 'admin' %}
-<div class="card">
-    <h3>Unions</h3>
-    {% if unions %}
-    <table>
-        <thead>
-            <tr><th>Union</th><th>Contribution %</th><th>Per Litre</th></tr>
-        </thead>
-        <tbody>
-            {% for u in unions %}
-            <tr>
-                <td>{{ u.union_name }}</td>
-                <td>{{ u.contribution }}</td>
-                <td>{{ u.per_litre }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    {% else %}
-    <p>No union memberships.</p>
-    {% endif %}
+<div class="detail-actions">
+    <a href="/suppliers/{{ supplier.id }}/edit" class="btn btn-primary">Edit Supplier</a>
+    <a href="/suppliers" class="btn btn-secondary">Back to List</a>
 </div>
-{% endif %}
-
-<p>
-    <a href="/suppliers" class="btn btn-secondary">Back to Suppliers</a>
-    {% if user and user.role == 'admin' %}
-    <a href="/suppliers/{{ supplier.id }}/edit" class="btn btn-primary">Edit</a>
-    {% endif %}
-</p>
 {% endblock %}

@@ -1,27 +1,48 @@
-"""UI routes for server-rendered HTML (SPEC §11)."""
+"""UI routes for server-rendered HTML (SPEC §11).
+
+Server-rendered pages using Jinja2 templates. All pages require authentication.
+"""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from datetime import date
+from decimal import Decimal
 
-from ..auth import Principal, get_principal
-from ..db import get_session
-from ..models import Period, Supplier, Supply, Bacteria, Adjustment, User, Town
-from ..routers.auth import get_principal as auth_principal
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select, func
+
+from ..auth import Principal, get_principal, require_worker
+from ..db import SessionLocal, get_session
+from ..models import Period, Supplier, Supply, Bacteria, Adjustment, User, Town, Settings
+from ..routers.auth import get_principal as auth_principal
+from ..schemas import SupplierIn, SupplyIn, BacteriaIn
+
+# Late import to avoid circular dependency (main.py imports ui.py)
+_templates = None
+
+def get_templates():
+    global _templates
+    if _templates is None:
+        from ..main import templates as t
+        _templates = t
+    return _templates
 
 router = APIRouter(tags=["ui"])
 
 
-@router.get("/", response_class=HTMLResponse)
-async def dashboard(request: Request, principal: Principal | None = Depends(get_principal)):
-    """Dashboard page with current period summary and quick links."""
+def require_auth(request: Request, principal: Principal | None = Depends(get_principal)) -> Principal:
+    """Require authentication for UI pages; redirect to login if not authed."""
     if not principal:
         return RedirectResponse("/auth/login")
+    return principal
 
-    from sqlalchemy.ext.asyncio import AsyncSession
-    async with get_session() as session:
-        # Current period (latest open, or first closed if none open)
+
+# ── Dashboard ──────────────────────────────────────────────────────────────
+
+@router.get("/", response_class=HTMLResponse)
+async def dashboard(request: Request, principal: Principal = Depends(require_auth)):
+    """Dashboard page with current period summary and quick links."""
+    async with SessionLocal() as session:
         period_q = select(Period).order_by(Period.year.desc(), Period.month.desc()).limit(1)
         period = (await session.execute(period_q)).scalar_one_or_none()
 
@@ -40,11 +61,249 @@ async def dashboard(request: Request, principal: Principal | None = Depends(get_
             audit_q = select(Adjustment).order_by(Adjustment.created_at.desc()).limit(10)
             audit_entries = (await session.execute(audit_q)).scalars().all()
 
-    return templates.TemplateResponse("dashboard.html", {
+    return get_templates().TemplateResponse(request, "dashboard.html", {
         "request": request,
         "user": principal,
         "period": period,
         "supplier_count": sup_count,
         "supply_count": supply_count,
         "audit_entries": audit_entries,
+    })
+
+
+# ── Suppliers ──────────────────────────────────────────────────────────────
+
+@router.get("/suppliers", response_class=HTMLResponse)
+async def suppliers_list(request: Request, principal: Principal = Depends(require_auth)):
+    """List all suppliers."""
+    async with SessionLocal() as session:
+        q = select(Supplier).order_by(Supplier.farm_name)
+        suppliers = (await session.execute(q)).scalars().all()
+
+        # Attach town name for display
+        town_map = {}
+        towns = (await session.execute(select(Town))).scalars().all()
+        for t in towns:
+            town_map[t.id] = t.name
+
+    supplier_list = []
+    for s in suppliers:
+        supplier_list.append({
+            "id": s.id,
+            "farm_name": s.farm_name,
+            "contact": s.contact,
+            "phone_number": s.phone_number,
+            "town_name": town_map.get(s.town_id, ""),
+            "monthly_delivery_limit": s.monthly_delivery_limit,
+        })
+
+    return get_templates().TemplateResponse(request, "suppliers/list.html", {
+        "request": request,
+        "user": principal,
+        "suppliers": supplier_list,
+    })
+
+
+@router.get("/suppliers/new", response_class=HTMLResponse)
+async def supplier_new(request: Request, principal: Principal = Depends(require_auth)):
+    """New supplier form."""
+    async with get_session() as session:
+        towns = (await session.execute(select(Town).order_by(Town.name))).scalars().all()
+
+    return get_templates().TemplateResponse(request, "suppliers/form.html", {
+        "request": request,
+        "user": principal,
+        "towns": towns,
+        "supplier": None,
+    })
+
+
+@router.get("/suppliers/{supplier_id}", response_class=HTMLResponse)
+async def supplier_detail(request: Request, supplier_id: int, principal: Principal = Depends(require_auth)):
+    """Supplier detail view."""
+    async with get_session() as session:
+        s = (await session.execute(select(Supplier).where(Supplier.id == supplier_id))).scalar_one_or_none()
+        if not s:
+            raise HTTPException(404, "Supplier not found")
+
+        town = (await session.execute(select(Town).where(Town.id == s.town_id))).scalar_one_or_none()
+
+    return get_templates().TemplateResponse(request, "suppliers/detail.html", {
+        "request": request,
+        "user": principal,
+        "supplier": s,
+        "town": town,
+    })
+
+
+@router.get("/suppliers/{supplier_id}/edit", response_class=HTMLResponse)
+async def supplier_edit(request: Request, supplier_id: int, principal: Principal = Depends(require_auth)):
+    """Edit supplier form."""
+    async with get_session() as session:
+        s = (await session.execute(select(Supplier).where(Supplier.id == supplier_id))).scalar_one_or_none()
+        if not s:
+            raise HTTPException(404, "Supplier not found")
+        towns = (await session.execute(select(Town).order_by(Town.name))).scalars().all()
+
+    return get_templates().TemplateResponse(request, "suppliers/form.html", {
+        "request": request,
+        "user": principal,
+        "towns": towns,
+        "supplier": s,
+    })
+
+
+@router.post("/suppliers/{supplier_id}/edit")
+async def supplier_update(request: Request, supplier_id: int, principal: Principal = Depends(require_worker())):
+    """Handle supplier edit form submission."""
+    form = await request.form()
+    async with get_session() as session:
+        s = (await session.execute(select(Supplier).where(Supplier.id == supplier_id))).scalar_one_or_none()
+        if not s:
+            raise HTTPException(404, "Supplier not found")
+
+        s.farm_name = form.get("farm_name", s.farm_name)
+        s.contact = form.get("contact", s.contact)
+        s.phone_number = form.get("phone_number", s.phone_number)
+        s.bank_account = form.get("bank_account", s.bank_account)
+        s.bank_name = form.get("bank_name", s.bank_name)
+        s.bank_branch = form.get("bank_branch", s.bank_branch)
+        s.transport_rate_per_litre = Decimal(form.get("transport_rate_per_litre") or 0)
+        s.monthly_delivery_limit = int(form.get("monthly_delivery_limit") or 0)
+
+        await session.commit()
+
+    return RedirectResponse(f"/suppliers/{supplier_id}", status_code=303)
+
+
+# ── Supplies ───────────────────────────────────────────────────────────────
+
+@router.get("/supplies", response_class=HTMLResponse)
+async def supplies_list(request: Request, principal: Principal = Depends(require_auth), period: int | None = None):
+    """List deliveries for the current period."""
+    async with get_session() as session:
+        if not period:
+            period_row = (await session.execute(
+            select(Period).order_by(Period.year.desc(), Period.month.desc()).limit(1)
+        )).scalar_one_or_none()
+            period = period_row.id if period_row else None
+
+        q = select(Supply)
+        if period:
+            q = q.where(Supply.period_id == period)
+        supplies = (await session.execute(q.order_by(Supply.delivered_on.desc()).limit(100))).scalars().all()
+
+        supplier_map = {}
+        suppliers = (await session.execute(select(Supplier))).scalars().all()
+        for s in suppliers:
+            supplier_map[s.id] = s.farm_name
+
+    supply_list = []
+    for sup in supplies:
+        supply_list.append({
+            "id": sup.id,
+            "delivered_on": sup.delivered_on,
+            "supplier_name": supplier_map.get(sup.supplier_id, ""),
+            "receipt_number": sup.receipt_number,
+            "milk_kg": sup.milk_kg,
+            "butter_fat_pct": sup.butter_fat_pct,
+            "snf_pct": sup.snf_pct,
+        })
+
+    return get_templates().TemplateResponse(request, "supplies/list.html", {
+        "request": request,
+        "user": principal,
+        "supplies": supply_list,
+    })
+
+
+@router.get("/supplies/new", response_class=HTMLResponse)
+async def supply_new(request: Request, principal: Principal = Depends(require_auth)):
+    """New supply form."""
+    async with get_session() as session:
+        suppliers = (await session.execute(select(Supplier).order_by(Supplier.farm_name))).scalars().all()
+
+    return get_templates().TemplateResponse(request, "supplies/form.html", {
+        "request": request,
+        "user": principal,
+        "suppliers": suppliers,
+        "supply": None,
+    })
+
+
+@router.get("/supplies/{supply_id}/edit", response_class=HTMLResponse)
+async def supply_edit(request: Request, supply_id: int, principal: Principal = Depends(require_auth)):
+    """Edit supply form."""
+    async with get_session() as session:
+        sup = (await session.execute(select(Supply).where(Supply.id == supply_id))).scalar_one_or_none()
+        if not sup:
+            raise HTTPException(404, "Supply not found")
+        suppliers = (await session.execute(select(Supplier).order_by(Supplier.farm_name))).scalars().all()
+
+    return get_templates().TemplateResponse(request, "supplies/form.html", {
+        "request": request,
+        "user": principal,
+        "suppliers": suppliers,
+        "supply": sup,
+    })
+
+
+@router.post("/supplies/{supply_id}/edit")
+async def supply_update(request: Request, supply_id: int, principal: Principal = Depends(require_worker())):
+    """Handle supply edit form submission."""
+    form = await request.form()
+    async with get_session() as session:
+        sup = (await session.execute(select(Supply).where(Supply.id == supply_id))).scalar_one_or_none()
+        if not sup:
+            raise HTTPException(404, "Supply not found")
+
+        sup.receipt_number = form.get("receipt_number", sup.receipt_number)
+        sup.milk_kg = Decimal(form.get("milk_kg") or 0)
+        sup.butter_fat_pct = Decimal(form.get("butter_fat_pct") or 0)
+        sup.snf_pct = Decimal(form.get("snf_pct") or 0)
+
+        await session.commit()
+
+    return RedirectResponse("/supplies", status_code=303)
+
+
+# ── Bacteria ────────────────────────────────────────────────────────────────
+
+@router.get("/bacteria", response_class=HTMLResponse)
+async def bacteria_list(request: Request, principal: Principal = Depends(require_auth), period: int | None = None):
+    """List bacteria readings for the current period."""
+    async with get_session() as session:
+        if not period:
+            period_row = (await session.execute(
+                select(Period).order_by(Period.year.desc(), Period.month.desc()).limit(1)
+            )).scalar_one_or_none()
+            period = period_row.id if period_row else None
+
+        q = select(Bacteria)
+        if period:
+            q = q.where(Bacteria.period_id == period)
+        bacteria = (await session.execute(q.order_by(Bacteria.supplier_id))).scalars().all()
+
+        supplier_map = {}
+        suppliers = (await session.execute(select(Supplier))).scalars().all()
+        for s in suppliers:
+            supplier_map[s.id] = s.farm_name
+
+    bacteria_list = []
+    for b in bacteria:
+        bacteria_list.append({
+            "id": b.id,
+            "supplier_name": supplier_map.get(b.supplier_id, ""),
+            "reading_1": b.reading_1,
+            "reading_2": b.reading_2,
+            "reading_3": b.reading_3,
+            "reading_4": b.reading_4,
+            "geo_mean": b.geo_mean,
+            "grade": b.grade,
+        })
+
+    return get_templates().TemplateResponse(request, "bacteria/list.html", {
+        "request": request,
+        "user": principal,
+        "bacteria": bacteria_list,
     })
