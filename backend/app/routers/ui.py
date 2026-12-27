@@ -40,8 +40,12 @@ def require_auth(request: Request, principal: Principal | None = Depends(get_pri
 # ── Dashboard ──────────────────────────────────────────────────────────────
 
 @router.get("/", response_class=HTMLResponse)
-async def dashboard(request: Request, principal: Principal = Depends(require_auth)):
+async def dashboard(request: Request):
     """Dashboard page with current period summary and quick links."""
+    principal = await get_principal(request)
+    if not principal:
+        return RedirectResponse("/auth/login")
+
     async with SessionLocal() as session:
         period_q = select(Period).order_by(Period.year.desc(), Period.month.desc()).limit(1)
         period = (await session.execute(period_q)).scalar_one_or_none()
@@ -107,7 +111,7 @@ async def suppliers_list(request: Request, principal: Principal = Depends(requir
 @router.get("/suppliers/new", response_class=HTMLResponse)
 async def supplier_new(request: Request, principal: Principal = Depends(require_auth)):
     """New supplier form."""
-    async with get_session() as session:
+    async with SessionLocal() as session:
         towns = (await session.execute(select(Town).order_by(Town.name))).scalars().all()
 
     return get_templates().TemplateResponse(request, "suppliers/form.html", {
@@ -121,7 +125,7 @@ async def supplier_new(request: Request, principal: Principal = Depends(require_
 @router.get("/suppliers/{supplier_id}", response_class=HTMLResponse)
 async def supplier_detail(request: Request, supplier_id: int, principal: Principal = Depends(require_auth)):
     """Supplier detail view."""
-    async with get_session() as session:
+    async with SessionLocal() as session:
         s = (await session.execute(select(Supplier).where(Supplier.id == supplier_id))).scalar_one_or_none()
         if not s:
             raise HTTPException(404, "Supplier not found")
@@ -139,7 +143,7 @@ async def supplier_detail(request: Request, supplier_id: int, principal: Princip
 @router.get("/suppliers/{supplier_id}/edit", response_class=HTMLResponse)
 async def supplier_edit(request: Request, supplier_id: int, principal: Principal = Depends(require_auth)):
     """Edit supplier form."""
-    async with get_session() as session:
+    async with SessionLocal() as session:
         s = (await session.execute(select(Supplier).where(Supplier.id == supplier_id))).scalar_one_or_none()
         if not s:
             raise HTTPException(404, "Supplier not found")
@@ -157,7 +161,7 @@ async def supplier_edit(request: Request, supplier_id: int, principal: Principal
 async def supplier_update(request: Request, supplier_id: int, principal: Principal = Depends(require_worker())):
     """Handle supplier edit form submission."""
     form = await request.form()
-    async with get_session() as session:
+    async with SessionLocal() as session:
         s = (await session.execute(select(Supplier).where(Supplier.id == supplier_id))).scalar_one_or_none()
         if not s:
             raise HTTPException(404, "Supplier not found")
@@ -181,7 +185,7 @@ async def supplier_update(request: Request, supplier_id: int, principal: Princip
 @router.get("/supplies", response_class=HTMLResponse)
 async def supplies_list(request: Request, principal: Principal = Depends(require_auth), period: int | None = None):
     """List deliveries for the current period."""
-    async with get_session() as session:
+    async with SessionLocal() as session:
         if not period:
             period_row = (await session.execute(
             select(Period).order_by(Period.year.desc(), Period.month.desc()).limit(1)
@@ -220,7 +224,7 @@ async def supplies_list(request: Request, principal: Principal = Depends(require
 @router.get("/supplies/new", response_class=HTMLResponse)
 async def supply_new(request: Request, principal: Principal = Depends(require_auth)):
     """New supply form."""
-    async with get_session() as session:
+    async with SessionLocal() as session:
         suppliers = (await session.execute(select(Supplier).order_by(Supplier.farm_name))).scalars().all()
 
     return get_templates().TemplateResponse(request, "supplies/form.html", {
@@ -234,7 +238,7 @@ async def supply_new(request: Request, principal: Principal = Depends(require_au
 @router.get("/supplies/{supply_id}/edit", response_class=HTMLResponse)
 async def supply_edit(request: Request, supply_id: int, principal: Principal = Depends(require_auth)):
     """Edit supply form."""
-    async with get_session() as session:
+    async with SessionLocal() as session:
         sup = (await session.execute(select(Supply).where(Supply.id == supply_id))).scalar_one_or_none()
         if not sup:
             raise HTTPException(404, "Supply not found")
@@ -252,7 +256,7 @@ async def supply_edit(request: Request, supply_id: int, principal: Principal = D
 async def supply_update(request: Request, supply_id: int, principal: Principal = Depends(require_worker())):
     """Handle supply edit form submission."""
     form = await request.form()
-    async with get_session() as session:
+    async with SessionLocal() as session:
         sup = (await session.execute(select(Supply).where(Supply.id == supply_id))).scalar_one_or_none()
         if not sup:
             raise HTTPException(404, "Supply not found")
@@ -272,7 +276,7 @@ async def supply_update(request: Request, supply_id: int, principal: Principal =
 @router.get("/bacteria", response_class=HTMLResponse)
 async def bacteria_list(request: Request, principal: Principal = Depends(require_auth), period: int | None = None):
     """List bacteria readings for the current period."""
-    async with get_session() as session:
+    async with SessionLocal() as session:
         if not period:
             period_row = (await session.execute(
                 select(Period).order_by(Period.year.desc(), Period.month.desc()).limit(1)
