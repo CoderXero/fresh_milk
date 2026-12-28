@@ -30,8 +30,12 @@ def get_templates():
 router = APIRouter(tags=["ui"])
 
 
-def require_auth(request: Request, principal: Principal | None = Depends(get_principal)) -> Principal:
-    """Require authentication for UI pages; redirect to login if not authed."""
+def require_auth(request: Request, principal: Principal | None = Depends(get_principal)) -> Principal | RedirectResponse:
+    """Require authentication for UI pages.
+
+    Returns the Principal when authenticated, or a RedirectResponse to the login
+    page. Route handlers must check: if isinstance(result, RedirectResponse), return it.
+    """
     if not principal:
         return RedirectResponse("/auth/login")
     return principal
@@ -78,8 +82,10 @@ async def dashboard(request: Request):
 # ── Suppliers ──────────────────────────────────────────────────────────────
 
 @router.get("/suppliers", response_class=HTMLResponse)
-async def suppliers_list(request: Request, principal: Principal = Depends(require_auth)):
+async def suppliers_list(request: Request, principal: Principal | RedirectResponse = Depends(require_auth)):
     """List all suppliers."""
+    if isinstance(principal, RedirectResponse):
+        return principal
     async with SessionLocal() as session:
         q = select(Supplier).order_by(Supplier.farm_name)
         suppliers = (await session.execute(q)).scalars().all()
@@ -109,7 +115,9 @@ async def suppliers_list(request: Request, principal: Principal = Depends(requir
 
 
 @router.get("/suppliers/new", response_class=HTMLResponse)
-async def supplier_new(request: Request, principal: Principal = Depends(require_auth)):
+async def supplier_new(request: Request, principal: Principal | RedirectResponse = Depends(require_auth)):
+    if isinstance(principal, RedirectResponse):
+        return principal
     """New supplier form."""
     async with SessionLocal() as session:
         towns = (await session.execute(select(Town).order_by(Town.name))).scalars().all()
@@ -123,7 +131,9 @@ async def supplier_new(request: Request, principal: Principal = Depends(require_
 
 
 @router.get("/suppliers/{supplier_id}", response_class=HTMLResponse)
-async def supplier_detail(request: Request, supplier_id: int, principal: Principal = Depends(require_auth)):
+async def supplier_detail(request: Request, supplier_id: int, principal: Principal | RedirectResponse = Depends(require_auth)):
+    if isinstance(principal, RedirectResponse):
+        return principal
     """Supplier detail view."""
     async with SessionLocal() as session:
         s = (await session.execute(select(Supplier).where(Supplier.id == supplier_id))).scalar_one_or_none()
@@ -141,7 +151,9 @@ async def supplier_detail(request: Request, supplier_id: int, principal: Princip
 
 
 @router.get("/suppliers/{supplier_id}/edit", response_class=HTMLResponse)
-async def supplier_edit(request: Request, supplier_id: int, principal: Principal = Depends(require_auth)):
+async def supplier_edit(request: Request, supplier_id: int, principal: Principal | RedirectResponse = Depends(require_auth)):
+    if isinstance(principal, RedirectResponse):
+        return principal
     """Edit supplier form."""
     async with SessionLocal() as session:
         s = (await session.execute(select(Supplier).where(Supplier.id == supplier_id))).scalar_one_or_none()
@@ -183,7 +195,7 @@ async def supplier_update(request: Request, supplier_id: int, principal: Princip
 # ── Supplies ───────────────────────────────────────────────────────────────
 
 @router.get("/supplies", response_class=HTMLResponse)
-async def supplies_list(request: Request, principal: Principal = Depends(require_auth), period: int | None = None):
+async def supplies_list(request: Request, principal: Principal | RedirectResponse = Depends(require_auth), period: int | None = None):
     """List deliveries for the current period."""
     async with SessionLocal() as session:
         if not period:
@@ -222,7 +234,9 @@ async def supplies_list(request: Request, principal: Principal = Depends(require
 
 
 @router.get("/supplies/new", response_class=HTMLResponse)
-async def supply_new(request: Request, principal: Principal = Depends(require_auth)):
+async def supply_new(request: Request, principal: Principal | RedirectResponse = Depends(require_auth)):
+    if isinstance(principal, RedirectResponse):
+        return principal
     """New supply form."""
     async with SessionLocal() as session:
         suppliers = (await session.execute(select(Supplier).order_by(Supplier.farm_name))).scalars().all()
@@ -236,7 +250,9 @@ async def supply_new(request: Request, principal: Principal = Depends(require_au
 
 
 @router.get("/supplies/{supply_id}/edit", response_class=HTMLResponse)
-async def supply_edit(request: Request, supply_id: int, principal: Principal = Depends(require_auth)):
+async def supply_edit(request: Request, supply_id: int, principal: Principal | RedirectResponse = Depends(require_auth)):
+    if isinstance(principal, RedirectResponse):
+        return principal
     """Edit supply form."""
     async with SessionLocal() as session:
         sup = (await session.execute(select(Supply).where(Supply.id == supply_id))).scalar_one_or_none()
@@ -274,7 +290,9 @@ async def supply_update(request: Request, supply_id: int, principal: Principal =
 # ── Bacteria ────────────────────────────────────────────────────────────────
 
 @router.get("/bacteria", response_class=HTMLResponse)
-async def bacteria_list(request: Request, principal: Principal = Depends(require_auth), period: int | None = None):
+async def bacteria_list(request: Request, principal: Principal | RedirectResponse = Depends(require_auth), period: int | None = None):
+    if isinstance(principal, RedirectResponse):
+        return principal
     """List bacteria readings for the current period."""
     async with SessionLocal() as session:
         if not period:
