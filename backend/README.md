@@ -27,7 +27,14 @@ backend/
     grades.py    GetGrade + geometric mean (SPEC §5.3)
     routers/     auth users towns suppliers unions memberships
                  periods supplies bacteria adjustments settings reports payments audit
-  alembic/       migrations
+                 ui.py (server-rendered HTML pages per SPEC §11)
+  templates/     Jinja2 HTML templates (SPEC §11.12)
+    base.html        layout, nav, role-gated admin links
+    dashboard.html     period summary + quick links
+    suppliers/         list, detail, new/edit forms
+    supplies/          list, new/edit forms
+    bacteria/          list
+  alembic/      migrations
   tests/         reconciliation + unit tests
   etl/migrate.py one-time Access(.mdb) → PostgreSQL ETL (SPEC §9)
 ```
