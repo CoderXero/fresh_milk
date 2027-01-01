@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Reports — Farm Milk{% endblock %}
+{% block breadcrumb %}Workspace / <b>Reports</b>{% endblock %}
+
+{% block content %}
+<div class="headline">
+    <div class="heading">
+        <h1>Reports</h1>
+        <p>On-demand reports generated live from supplies, bacteria and adjustments.</p>
+    </div>
+</div>
+
+<section class="panel">
+    <div class="panel-head">
+        <div class="panel-title">Report catalogue<span class="panel-sub">{{ catalog|length }} reports</span></div>
+    </div>
+    <div class="tablewrap">
+        <table>
+            <thead><tr><th>Report</th><th>Description</th><th></th></tr></thead>
+            <tbody>
+            {% for slug, title, desc, _fn in catalog %}
+                <tr>
+                    <td><b>{{ title }}</b></td>
+                    <td class="muted" style="white-space:normal">{{ desc }}</td>
+                    <td><a class="primary" href="/reports?report={{ slug }}">Open</a></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

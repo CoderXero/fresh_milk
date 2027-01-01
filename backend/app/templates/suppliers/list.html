@@ -1,46 +1,46 @@
 {% extends "base.html" %}
 
 {% block title %}Suppliers — Farm Milk{% endblock %}
+{% block breadcrumb %}Workspace / <b>Suppliers</b>{% endblock %}
 
 {% block content %}
-<h1>Suppliers</h1>
+<div class="headline">
+    <div class="heading">
+        <h1>Suppliers</h1>
+        <p>Registered farms, contact details and delivery limits.</p>
+    </div>
+    <a class="primary" href="/suppliers/new">＋ New supplier</a>
+</div>
 
-<p>
-    <a href="/suppliers/new" class="btn btn-primary">New Supplier</a>
-</p>
-
-<table>
-    <thead>
-        <tr>
-            <th>Town</th>
-            <th>Farm Name</th>
-            <th>Contact</th>
-            <th>Phone</th>
-            {% if user and user.role == 'admin' %}
-            <th>Monthly Limit</th>
-            <th>Actions</th>
-            {% endif %}
-        </tr>
-    </thead>
-    <tbody>
-        {% for s in suppliers %}
-        <tr>
-            <td>{{ s.town_name }}</td>
-            <td><a href="/suppliers/{{ s.id }}">{{ s.farm_name }}</a></td>
-            <td>{{ s.contact or '—' }}</td>
-            <td>{{ s.phone_number or '—' }}</td>
-            {% if user and user.role == 'admin' %}
-            <td>{{ s.monthly_delivery_limit }}</td>
-            <td>
-                <a href="/suppliers/{{ s.id }}/edit" class="btn btn-sm btn-secondary">Edit</a>
-            </td>
-            {% endif %}
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
-
-{% if not suppliers %}
-<p>No suppliers found.</p>
-{% endif %}
+<section class="panel">
+    <div class="panel-head">
+        <div class="panel-title">All suppliers<span class="panel-sub">{{ suppliers|length }} farms</span></div>
+    </div>
+    <div class="tablewrap">
+        <table>
+            <thead>
+            <tr>
+                <th>Town</th><th>Farm name</th><th>Contact</th><th>Phone</th>
+                {% if user and user.role == 'admin' %}<th>Monthly limit</th><th>Actions</th>{% endif %}
+            </tr>
+            </thead>
+            <tbody>
+            {% for s in suppliers %}
+                <tr>
+                    <td>{{ s.town_name or '—' }}</td>
+                    <td><a href="/suppliers/{{ s.id }}">{{ s.farm_name }}</a></td>
+                    <td>{{ s.contact or '—' }}</td>
+                    <td>{{ s.phone_number or '—' }}</td>
+                    {% if user and user.role == 'admin' %}
+                    <td>{{ s.monthly_delivery_limit }}</td>
+                    <td><a class="secondary" href="/suppliers/{{ s.id }}/edit">Edit</a></td>
+                    {% endif %}
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="empty">No suppliers yet</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
 {% endblock %}

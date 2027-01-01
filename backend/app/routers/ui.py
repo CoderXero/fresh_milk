@@ -329,3 +329,167 @@ async def bacteria_list(request: Request, principal: Principal | RedirectRespons
         "user": principal,
         "bacteria": bacteria_list,
     })
+
+
+# ── Adjustments ────────────────────────────────────────────────────────────
+
+@router.get("/adjustments", response_class=HTMLResponse)
+async def adjustments_page(request: Request, principal: Principal | RedirectResponse = Depends(require_auth)):
+    """Adjustments ledger: list + add form (SPEC §8 /adjustments)."""
+    if isinstance(principal, RedirectResponse):
+        return principal
+    async with SessionLocal() as session:
+        adjustments = (await session.execute(
+            select(Adjustment).order_by(Adjustment.created_at.desc())
+        )).scalars().all()
+        sup_map = {s.id: s.farm_name for s in (await session.execute(select(Supplier))).scalars().all()}
+        per_map = {p.id: (p.label or f"{p.year}-{p.month:02d}")
+                   for p in (await session.execute(select(Period))).scalars().all()}
+        suppliers = (await session.execute(select(Supplier).order_by(Supplier.farm_name))).scalars().all()
+        periods = (await session.execute(
+            select(Period).order_by(Period.year.desc(), Period.month.desc())
+        )).scalars().all()
+
+    rows = [{
+        "id": a.id,
+        "supplier": sup_map.get(a.supplier_id, ""),
+        "period": per_map.get(a.period_id, ""),
+        "kind": a.kind,
+        "description": a.description or "",
+        "amount": float(a.amount),
+    } for a in adjustments]
+
+    return get_templates().TemplateResponse(request, "adjustments/index.html", {
+        "request": request,
+        "user": principal,
+        "adjustments": rows,
+        "suppliers": suppliers,
+        "periods": periods,
+    })
+
+
+@router.post("/adjustments/new")
+async def adjustment_create(request: Request, principal: Principal | RedirectResponse = Depends(require_auth)):
+    """Create an adjustment from the UI form (form-encoded, not JSON)."""
+    if isinstance(principal, RedirectResponse):
+        return principal
+    form = await request.form()
+    async with SessionLocal() as session:
+        period_id = int(form.get("period_id") or 0)
+        if not period_id:
+            latest = (await session.execute(
+                select(Period).order_by(Period.year.desc(), Period.month.desc()).limit(1)
+            )).scalar_one_or_none()
+            period_id = latest.id if latest else 0
+        row = Adjustment(
+            period_id=period_id,
+            supplier_id=int(form.get("supplier_id") or 0),
+            kind=form.get("kind") or "manual",
+            description=form.get("description") or None,
+            amount=float(form.get("amount") or 0),
+        )
+        session.add(row)
+        await session.commit()
+    return RedirectResponse("/adjustments", status_code=303)
+
+
+@router.post("/adjustments/{adjustment_id}/delete")
+async def adjustment_delete(request: Request, adjustment_id: int,
+                            principal: Principal | RedirectResponse = Depends(require_auth)):
+    if isinstance(principal, RedirectResponse):
+        return principal
+    async with SessionLocal() as session:
+        row = (await session.execute(
+            select(Adjustment).where(Adjustment.id == adjustment_id)
+        )).scalar_one_or_none()
+        if row is not None:
+            await session.delete(row)
+            await session.commit()
+    return RedirectResponse("/adjustments", status_code=303)
+
+
+# ── Reports ─────────────────────────────────────────────────────────────────
+
+# slug -> (title, description, function name in routers/reports.py)
+REPORT_CATALOG = [
+    ("statement", "Milk Statement", "Full legacy payment calculation per supplier", "statement"),
+    ("management-summary", "Management Summary", "Totals across all suppliers for the period", "management_summary"),
+    ("average-prices", "Average Prices", "Average and premium price per supplier", "average_prices"),
+    ("bacteria", "Bacteria / GeoMean", "Bacterial counts and geometric mean", "bacteria"),
+    ("deductions", "Deductions", "Union, manual and transport deductions plus surplus", "deductions"),
+    ("transport", "Transport Levy", "Transport rate and deduction per supplier", "transport"),
+    ("union-deductions", "Union Deductions", "Union deduction per supplier", "union_deductions"),
+    ("adjustments", "Additions / Deductions", "Manual adjustments ledger", "adjustments_report"),
+    ("deliveries", "Milk Delivery", "Deliveries recorded for the period", "deliveries"),
+    ("daily-deliveries", "Daily Deliveries", "Deliveries grouped by day", "daily_deliveries"),
+    ("daily-intake", "Daily Intake", "Total litres received per day", "daily_intake"),
+    ("farmers", "Farmer's Listing", "All farmers with contact details", "farmers"),
+    ("bank-details", "Bank Account Details", "Bank accounts per supplier", "bank_details"),
+    ("premier", "Premier Accounting", "Suppliers with volume over one litre", "premier"),
+]
+
+
+@router.get("/reports", response_class=HTMLResponse)
+async def reports_page(request: Request, report: str | None = None,
+                      principal: Principal | RedirectResponse = Depends(require_auth)):
+    """Reports hub: catalog of all reports, or a single rendered report.
+
+    Each report is rendered server-side by calling the JSON report function
+    directly (no internal HTTP hop), then flattened into a table.
+    """
+    if isinstance(principal, RedirectResponse):
+        return principal
+
+    if report is None:
+        return get_templates().TemplateResponse(request, "reports/index.html", {
+            "request": request,
+            "user": principal,
+            "catalog": REPORT_CATALOG,
+        })
+
+    entry = next((e for e in REPORT_CATALOG if e[0] == report), None)
+    if entry is None:
+        raise HTTPException(404, "unknown report")
+
+    from ..routers import reports as api
+    import inspect
+
+    fn = getattr(api, entry[3], None)
+    rows: list[dict] = []
+    label = entry[1]
+    error = None
+
+    if fn is not None:
+        async with SessionLocal() as session:
+            sig = inspect.signature(fn)
+            kwargs = {"session": session}
+            if "period" in sig.parameters:
+                kwargs["period"] = None
+            if "town" in sig.parameters:
+                kwargs["town"] = None
+            if "date" in sig.parameters:
+                kwargs["date"] = None
+            data = await fn(**kwargs)
+
+        if isinstance(data, dict) and "rows" in data:
+            rows = data["rows"]
+            if data.get("label"):
+                label = data["label"]
+        elif isinstance(data, list):
+            rows = data
+        elif isinstance(data, dict) and "error" in data:
+            error = data["error"]
+        elif isinstance(data, dict):
+            rows = [data]
+
+    columns = list(rows[0].keys()) if rows else []
+    return get_templates().TemplateResponse(request, "reports/report.html", {
+        "request": request,
+        "user": principal,
+        "report": report,
+        "title": entry[1],
+        "description": entry[2],
+        "rows": rows,
+        "columns": columns,
+        "error": error,
+    })

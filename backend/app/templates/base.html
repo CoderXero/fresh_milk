@@ -7,59 +7,47 @@
     <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-    <header>
-        <nav>
-            <a href="/" class="brand">Farm Milk</a>
-            <div class="nav-controls">
-                <form method="get" action="/towns" class="inline-form">
-                    <select name="town" onchange="this.form.submit()">
-                        {% for t in towns %}
-                        <option value="{{ t.id }}" {% if town_id == t.id %}selected{% endif %}>{{ t.name }}</option>
-                        {% endfor %}
-                    </select>
-                </form>
-                <form method="get" action="/periods" class="inline-form">
-                    <select name="period" onchange="this.form.submit()">
-                        {% for p in periods %}
-                        <option value="{{ p.id }}" {% if period_id == p.id %}selected{% endif %}>{{ p.label }}</option>
-                        {% endfor %}
-                    </select>
-                </form>
-                {% if user %}
-                <span class="user-info">{{ user.username }} ({{ user.role }})</span>
-                <form method="post" action="/auth/logout" class="inline-form">
-                    <button type="submit" class="btn-link">Logout</button>
-                </form>
-                {% endif %}
-            </div>
-        </nav>
-        <nav class="main-nav">
-            <a href="/">Dashboard</a>
-            <a href="/suppliers">Suppliers</a>
-            <a href="/supplies">Deliveries</a>
-            <a href="/bacteria">Bacteria</a>
-            <a href="/adjustments">Adjustments</a>
-            <a href="/reports">Reports</a>
-            {% if user and user.role == 'admin' %}
-            <a href="/settings">Settings</a>
-            <a href="/audit-log">Audit</a>
-            <a href="/periods">Periods</a>
+<div class="portal">
+    <div class="brand">
+        <div class="brandmark">FM</div>
+        <div class="brandtext">
+            <strong>Farm Milk</strong>
+            <small>Supplier payments</small>
+        </div>
+    </div>
+
+    <header class="header">
+        <div class="breadcrumb">{% block breadcrumb %}Dashboard{% endblock %}</div>
+        <div class="header-end">
+            {% if user %}
+            <div class="healthy"><span class="dot"></span>Signed in</div>
+            <span class="avatar" title="{{ user.username }}">{{ user.username[:2]|upper }}</span>
+            <form method="post" action="/auth/logout" style="margin:0">
+                <button class="secondary" type="submit">Sign out</button>
+            </form>
+            {% else %}
+            <a class="primary" href="/auth/login">Sign in</a>
             {% endif %}
-        </nav>
+        </div>
     </header>
 
-    <main>
-        {% if flash %}
-        <div class="flash flash-{{ flash.type }}">
-            {{ flash.message }}
-        </div>
-        {% endif %}
+    {% set path = request.url.path %}
+    <nav class="side">
+        <div class="nav-label">Workspace</div>
+        <a class="nav {{ 'active' if path == '/' else '' }}" href="/"><span class="icon">⌂</span><span class="label">Dashboard</span></a>
+        <a class="nav {{ 'active' if path.startswith('/suppliers') else '' }}" href="/suppliers"><span class="icon">▦</span><span class="label">Suppliers</span></a>
+        <a class="nav {{ 'active' if path.startswith('/supplies') else '' }}" href="/supplies"><span class="icon">⇄</span><span class="label">Deliveries</span></a>
+        <a class="nav {{ 'active' if path.startswith('/bacteria') else '' }}" href="/bacteria"><span class="icon">◉</span><span class="label">Bacteria</span></a>
+        <a class="nav {{ 'active' if path.startswith('/adjustments') else '' }}" href="/adjustments"><span class="icon">≡</span><span class="label">Adjustments</span></a>
+        <a class="nav {{ 'active' if path.startswith('/reports') else '' }}" href="/reports"><span class="icon">◈</span><span class="label">Reports</span></a>
+    </nav>
 
+    <main class="main">
+        {% if flash %}
+        <div class="notice {{ flash.type }}">{{ flash.message }}</div>
+        {% endif %}
         {% block content %}{% endblock %}
     </main>
-
-    <footer>
-        <p>&copy; 2025 Farm Milk Supplier Payment System</p>
-    </footer>
+</div>
 </body>
 </html>

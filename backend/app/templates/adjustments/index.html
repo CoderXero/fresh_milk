@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}Adjustments — Farm Milk{% endblock %}
+{% block breadcrumb %}Workspace / <b>Adjustments</b>{% endblock %}
+
+{% block content %}
+<div class="headline">
+    <div class="heading">
+        <h1>Adjustments</h1>
+        <p>Manual additions and deductions applied to supplier statements.</p>
+    </div>
+</div>
+
+<section class="panel">
+    <div class="panel-head">
+        <div class="panel-title">Add adjustment<span class="panel-sub">Negative amounts are deductions</span></div>
+    </div>
+    <div style="padding:20px">
+        <form class="detail-form" method="post" action="/adjustments/new">
+            <div class="form-grid">
+                <label>Period
+                    <select name="period_id">
+                        {% for p in periods %}
+                        <option value="{{ p.id }}">{{ p.label or (p.year ~ '-' ~ '%02d'|format(p.month)) }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Supplier
+                    <select name="supplier_id" required>
+                        <option value="">Select supplier…</option>
+                        {% for s in suppliers %}
+                        <option value="{{ s.id }}">{{ s.farm_name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Type
+                    <select name="kind">
+                        {% for k in ['manual','union','transport','surplus','payment','bonus','cash_advance'] %}
+                        <option value="{{ k }}">{{ k }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Amount
+                    <input type="number" step="0.01" name="amount" placeholder="0.00" required>
+                </label>
+                <label style="grid-column:1/-1">Description
+                    <input type="text" name="description" placeholder="Optional note">
+                </label>
+            </div>
+            <div class="form-actions">
+                <button class="primary" type="submit">Add adjustment</button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-head">
+        <div class="panel-title">Ledger<span class="panel-sub">{{ adjustments|length }} entr{{ 'y' if adjustments|length == 1 else 'ies' }}</span></div>
+    </div>
+    <div class="tablewrap">
+        <table>
+            <thead><tr><th>Supplier</th><th>Period</th><th>Type</th><th>Description</th><th>Amount</th><th></th></tr></thead>
+            <tbody>
+            {% for a in adjustments %}
+                <tr>
+                    <td>{{ a.supplier }}</td>
+                    <td>{{ a.period }}</td>
+                    <td><span class="pill">{{ a.kind }}</span></td>
+                    <td>{{ a.description or '—' }}</td>
+                    <td>{{ '%.2f'|format(a.amount) }}</td>
+                    <td>
+                        <form method="post" action="/adjustments/{{ a.id }}/delete" style="margin:0"
+                              onsubmit="return confirm('Delete this adjustment?')">
+                            <button class="danger-btn" type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="empty">No adjustments yet</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

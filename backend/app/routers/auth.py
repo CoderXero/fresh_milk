@@ -57,8 +57,10 @@ async def _discovery():
 
 @router.get("/callback")
 async def callback(request: Request, code: str | None = None, state: str | None = None):
+    # After RP-initiated logout the IdP lands here with no code; send the
+    # user back to the sign-in flow instead of erroring.
     if code is None:
-        raise HTTPException(400, "missing code")
+        return RedirectResponse("/auth/login", status_code=303)
     cookie_state = request.cookies.get("oauth_state")
     verifier = request.cookies.get("oauth_verifier")
     if cookie_state and state and cookie_state != state:
@@ -84,7 +86,7 @@ async def callback(request: Request, code: str | None = None, state: str | None 
     if not access_token:
         raise HTTPException(401, "no access_token in response")
 
-    resp = JSONResponse({"status": "ok"})
+    resp = RedirectResponse("/", status_code=303)
     resp.set_cookie(
         "farm_session", access_token,
         httponly=True, samesite="lax", secure=settings.session_cookie_secure,
@@ -97,8 +99,21 @@ async def callback(request: Request, code: str | None = None, state: str | None 
 
 @router.post("/logout")
 async def logout(request: Request):
-    resp = JSONResponse({"status": "ok"})
+    """RP-initiated logout: end the IdP session, then land back on sign-in."""
+    resp = RedirectResponse("/auth/login", status_code=303)
+    try:
+        disc = await _discovery()
+        end_session = disc.get("end_session_endpoint")
+        if end_session:
+            resp = RedirectResponse(
+                f"{end_session}?{urlencode({'post_logout_redirect_uri': settings.oidc_redirect_uri})}",
+                status_code=303,
+            )
+    except Exception:
+        pass  # IdP unreachable → fall back to /auth/login
     resp.delete_cookie("farm_session")
+    resp.delete_cookie("oauth_state")
+    resp.delete_cookie("oauth_verifier")
     return resp
 
 

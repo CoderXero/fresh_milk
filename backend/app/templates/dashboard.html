@@ -1,50 +1,67 @@
 {% extends "base.html" %}
 
 {% block title %}Dashboard — Farm Milk{% endblock %}
+{% block breadcrumb %}Workspace / <b>Dashboard</b>{% endblock %}
 
 {% block content %}
-<h1>Dashboard</h1>
-
-<div class="card">
-    <h3>Current Period: {{ period.label if period else "No period" }}</h3>
-    <p>
-        Status: <span class="badge badge-{{ 'success' if period and period.status == 'closed' else 'warning' }}">
-        {{ period.status if period else '—' }}
-    </span>
-    </p>
-    <p>Total suppliers: <strong>{{ supplier_count }}</strong></p>
-    <p>Total supplies this period: <strong>{{ supply_count }}</strong></p>
+<div class="headline">
+    <div class="heading">
+        <h1>Dashboard</h1>
+        <p>Current period overview for {{ period.label if period else "no period set" }}.</p>
+    </div>
+    <a class="primary" href="/supplies/new">＋ New delivery</a>
 </div>
 
-{% if user and user.role == 'admin' %}
-<div class="card">
-    <h3>Recent Audit Log</h3>
-    {% if audit_entries %}
-    <table>
-        <thead>
-            <tr><th>Time</th><th>Actor</th><th>Event</th></tr>
-        </thead>
-        <tbody>
+<div class="stats">
+    <div class="stat">
+        <span class="stat-label">Current period</span>
+        <span class="stat-val">{{ period.label if period else "—" }}</span>
+        <small>{{ period.status if period else "no period" }}</small>
+    </div>
+    <div class="stat">
+        <span class="stat-label">Suppliers</span>
+        <span class="stat-val">{{ supplier_count }}</span>
+        <small>registered farms</small>
+    </div>
+    <div class="stat">
+        <span class="stat-label">Deliveries</span>
+        <span class="stat-val">{{ supply_count }}</span>
+        <small>this period</small>
+    </div>
+</div>
+
+{% if user and user.role == 'admin' and audit_entries %}
+<section class="panel">
+    <div class="panel-head">
+        <div class="panel-title">Recent activity<span class="panel-sub">Latest audit entries</span></div>
+    </div>
+    <div class="tablewrap">
+        <table>
+            <thead><tr><th>Time</th><th>Actor</th><th>Event</th></tr></thead>
+            <tbody>
             {% for entry in audit_entries %}
-            <tr>
-                <td>{{ entry.at.strftime('%Y-%m-%d %H:%M') }}</td>
-                <td>{{ entry.actor_name or entry.actor_sub }}</td>
-                <td>{{ entry.event }}</td>
-            </tr>
+                <tr>
+                    <td>{{ entry.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>{{ entry.actor_name or entry.actor_sub }}</td>
+                    <td><span class="pill">{{ entry.event }}</span></td>
+                </tr>
             {% endfor %}
-        </tbody>
-    </table>
-    {% else %}
-    <p>No recent audit entries.</p>
-    {% endif %}
-</div>
+            </tbody>
+        </table>
+    </div>
+</section>
 {% endif %}
 
-<div class="card">
-    <h3>Quick Links</h3>
-    <p>
-        <a href="/supplies/new" class="btn btn-primary">New Delivery</a>
-        <a href="/bacteria/new" class="btn btn-secondary">New Bacteria Reading</a>
-    </p>
-</div>
+<section class="panel">
+    <div class="panel-head">
+        <div class="panel-title">Quick links</div>
+    </div>
+    <div class="panel-foot" style="border-top:0;gap:10px;flex-wrap:wrap">
+        <a class="secondary" href="/suppliers/new">New supplier</a>
+        <a class="secondary" href="/supplies/new">New delivery</a>
+        <a class="secondary" href="/bacteria">Bacteria readings</a>
+        <a class="secondary" href="/adjustments">Adjustments</a>
+        <a class="secondary" href="/reports">Reports</a>
+    </div>
+</section>
 {% endblock %}

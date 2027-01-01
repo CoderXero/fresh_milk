@@ -1,46 +1,38 @@
 {% extends "base.html" %}
 
-{% block title %}Bacteria Readings — Farm Milk{% endblock %}
+{% block title %}Bacteria — Farm Milk{% endblock %}
+{% block breadcrumb %}Workspace / <b>Bacteria</b>{% endblock %}
 
 {% block content %}
-<h1>Bacteria Readings</h1>
+<div class="headline">
+    <div class="heading">
+        <h1>Bacteria readings</h1>
+        <p>Geometric mean counts and quality grade per supplier.</p>
+    </div>
+</div>
 
-<p>
-    <a href="/bacteria/new" class="btn btn-primary">New Reading</a>
-</p>
-
-<table>
-    <thead>
-        <tr>
-            <th>Date</th>
-            <th>Supplier</th>
-            <th>Readings</th>
-            <th>Geo Mean</th>
-            <th>Grade</th>
-            {% if user and user.role == 'admin' %}
-            <th>Actions</th>
-            {% endif %}
-        </tr>
-    </thead>
-    <tbody>
-        {% for b in bacteria %}
-        <tr>
-            <td>{{ b.taken_on }}</td>
-            <td>{{ b.supplier_name }}</td>
-            <td>{{ b.reading_1 }}, {{ b.reading_2 }}, {{ b.reading_3 }}, {{ b.reading_4 }}</td>
-            <td>{{ b.geo_mean }}</td>
-            <td><span class="badge badge-{{ 'success' if b.grade == 'A' else 'warning' if b.grade == 'B' else 'danger' }}">{{ b.grade }}</span></td>
-            {% if user and user.role == 'admin' %}
-            <td>
-                <a href="/bacteria/{{ b.id }}/edit" class="btn btn-sm btn-secondary">Edit</a>
-            </td>
-            {% endif %}
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
-
-{% if not bacteria %}
-<p>No bacteria readings found for this period.</p>
-{% endif %}
+<section class="panel">
+    <div class="panel-head">
+        <div class="panel-title">Readings<span class="panel-sub">{{ bacteria|length }} records</span></div>
+    </div>
+    <div class="tablewrap">
+        <table>
+            <thead>
+            <tr><th>Supplier</th><th>Readings</th><th>Geo mean</th><th>Grade</th></tr>
+            </thead>
+            <tbody>
+            {% for b in bacteria %}
+                <tr>
+                    <td>{{ b.supplier_name }}</td>
+                    <td>{{ b.reading_1 }}, {{ b.reading_2 }}, {{ b.reading_3 }}, {{ b.reading_4 }}</td>
+                    <td>{{ b.geo_mean }}</td>
+                    <td><span class="pill {{ 'ok' if b.grade == 'A' else 'warn' if b.grade == 'B' else 'bad' }}">{{ b.grade }}</span></td>
+                </tr>
+            {% else %}
+                <tr><td colspan="4" class="empty">No bacteria readings for this period</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
 {% endblock %}

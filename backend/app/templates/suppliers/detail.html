@@ -1,48 +1,42 @@
 {% extends "base.html" %}
 
 {% block title %}{{ supplier.farm_name }} — Farm Milk{% endblock %}
+{% block breadcrumb %}Workspace / <a href="/suppliers">Suppliers</a> / <b>{{ supplier.farm_name }}</b>{% endblock %}
 
 {% block content %}
-<h1>{{ supplier.farm_name }}</h1>
-
-<div class="detail-grid">
-    <div class="detail-section">
-        <h3>Contact</h3>
-        <dl>
-            <dt>Town</dt>
-            <dd>{{ town.name if town else '—' }}</dd>
-            <dt>Contact Person</dt>
-            <dd>{{ supplier.contact or '—' }}</dd>
-            <dt>Phone</dt>
-            <dd>{{ supplier.phone_number or '—' }}</dd>
-        </dl>
+<div class="headline">
+    <div class="heading">
+        <h1>{{ supplier.farm_name }}</h1>
+        <p>{{ town.name if town else "No town assigned" }}</p>
     </div>
-
-    <div class="detail-section">
-        <h3>Banking</h3>
-        <dl>
-            <dt>Bank Account</dt>
-            <dd>{{ supplier.bank_account or '—' }}</dd>
-            <dt>Bank Name</dt>
-            <dd>{{ supplier.bank_name or '—' }}</dd>
-            <dt>Bank Branch</dt>
-            <dd>{{ supplier.bank_branch or '—' }}</dd>
-        </dl>
-    </div>
-
-    <div class="detail-section">
-        <h3>Settings</h3>
-        <dl>
-            <dt>Transport Rate (per litre)</dt>
-            <dd>{{ supplier.transport_rate_per_litre }}</dd>
-            <dt>Monthly Delivery Limit</dt>
-            <dd>{{ supplier.monthly_delivery_limit }}</dd>
-        </dl>
-    </div>
+    <a class="secondary" href="/suppliers">← Back</a>
 </div>
 
-<div class="detail-actions">
-    <a href="/suppliers/{{ supplier.id }}/edit" class="btn btn-primary">Edit Supplier</a>
-    <a href="/suppliers" class="btn btn-secondary">Back to List</a>
+<div class="stats">
+    <div class="stat"><span class="stat-label">Contact</span><span class="stat-val" style="font-size:18px">{{ supplier.contact or '—' }}</span><small>{{ supplier.phone_number or 'no phone' }}</small></div>
+    <div class="stat"><span class="stat-label">Bank</span><span class="stat-val" style="font-size:18px">{{ supplier.bank_name or '—' }}</span><small>{{ supplier.bank_account or 'no account' }}</small></div>
+    <div class="stat"><span class="stat-label">Transport rate</span><span class="stat-val" style="font-size:18px">{{ supplier.transport_rate_per_litre }}</span><small>per litre</small></div>
+    <div class="stat"><span class="stat-label">Monthly limit</span><span class="stat-val" style="font-size:18px">{{ supplier.monthly_delivery_limit }}</span><small>litres</small></div>
 </div>
+
+<section class="panel">
+    <div class="panel-head">
+        <div class="panel-title">Supplier details</div>
+        <a class="secondary" href="/suppliers/{{ supplier.id }}/edit">Edit supplier</a>
+    </div>
+    <div class="tablewrap">
+        <table>
+            <tbody>
+            <tr><td>Town</td><td>{{ town.name if town else '—' }}</td></tr>
+            <tr><td>Contact person</td><td>{{ supplier.contact or '—' }}</td></tr>
+            <tr><td>Phone</td><td>{{ supplier.phone_number or '—' }}</td></tr>
+            <tr><td>Bank account</td><td>{{ supplier.bank_account or '—' }}</td></tr>
+            <tr><td>Bank name</td><td>{{ supplier.bank_name or '—' }}</td></tr>
+            <tr><td>Bank branch</td><td>{{ supplier.bank_branch or '—' }}</td></tr>
+            <tr><td>Transport rate (per litre)</td><td>{{ supplier.transport_rate_per_litre }}</td></tr>
+            <tr><td>Monthly delivery limit</td><td>{{ supplier.monthly_delivery_limit }}</td></tr>
+            </tbody>
+        </table>
+    </div>
+</section>
 {% endblock %}

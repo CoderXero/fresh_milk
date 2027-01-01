@@ -1,60 +1,49 @@
 {% extends "base.html" %}
 
-{% block title %}{{ "Edit Delivery" if supply else "New Delivery" }} — Farm Milk{% endblock %}
+{% block title %}{{ "Edit delivery" if supply else "New delivery" }} — Farm Milk{% endblock %}
+{% block breadcrumb %}Workspace / <a href="/supplies">Deliveries</a> / <b>{{ "Edit" if supply else "New" }}</b>{% endblock %}
 
 {% block content %}
-<h1>{{ "Edit Delivery" if supply else "New Delivery" }}</h1>
-
-<form method="post" action="/supplies/{{ supply.id }}/edit" class="form">
-    {% if not supply %}
-    <input type="hidden" name="_method" value="POST">
-    {% endif %}
-
-    <div class="form-group">
-        <label for="supplier_id">Supplier *</label>
-        <select id="supplier_id" name="supplier_id" required>
-            <option value="">Select a supplier</option>
-            {% for s in suppliers %}
-            <option value="{{ s.id }}" {% if supply and supply.supplier_id == s.id %}selected{% endif %}>
-                {{ s.farm_name }}
-            </option>
-            {% endfor %}
-        </select>
+<div class="headline">
+    <div class="heading">
+        <h1>{{ "Edit delivery" if supply else "New delivery" }}</h1>
+        <p>Record a milk delivery for a supplier.</p>
     </div>
+</div>
 
-    <div class="form-group">
-        <label for="delivered_on">Delivery Date *</label>
-        <input type="date" id="delivered_on" name="delivered_on"
-               value="{{ supply.delivered_on.isoformat() if supply else '' }}" required>
+<section class="panel">
+    <div style="padding:20px">
+        <form class="detail-form" method="post" action="/supplies/{{ supply.id if supply else 'new' }}">
+            <div class="form-grid">
+                <label>Supplier *
+                    <select name="supplier_id" required>
+                        <option value="">Select a supplier…</option>
+                        {% for s in suppliers %}
+                        <option value="{{ s.id }}" {% if supply and supply.supplier_id == s.id %}selected{% endif %}>{{ s.farm_name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Delivery date *
+                    <input type="date" name="delivered_on" value="{{ supply.delivered_on.isoformat() if supply else '' }}" required>
+                </label>
+                <label>Receipt number
+                    <input type="text" name="receipt_number" value="{{ supply.receipt_number if supply else '' }}">
+                </label>
+                <label>Milk (kg) *
+                    <input type="number" step="0.01" name="milk_kg" value="{{ supply.milk_kg if supply else '' }}" required>
+                </label>
+                <label>Butter fat %
+                    <input type="number" step="0.01" name="butter_fat_pct" value="{{ supply.butter_fat_pct if supply else '' }}">
+                </label>
+                <label>SNF %
+                    <input type="number" step="0.01" name="snf_pct" value="{{ supply.snf_pct if supply else '' }}">
+                </label>
+            </div>
+            <div class="form-actions">
+                <a class="secondary" href="/supplies">Cancel</a>
+                <button class="primary" type="submit">{{ "Save changes" if supply else "Record delivery" }}</button>
+            </div>
+        </form>
     </div>
-
-    <div class="form-group">
-        <label for="receipt_number">Receipt Number</label>
-        <input type="text" id="receipt_number" name="receipt_number"
-               value="{{ supply.receipt_number if supply else '' }}">
-    </div>
-
-    <div class="form-group">
-        <label for="milk_kg">Milk (kg) *</label>
-        <input type="number" step="0.01" id="milk_kg" name="milk_kg"
-               value="{{ supply.milk_kg if supply else '' }}" required>
-    </div>
-
-    <div class="form-group">
-        <label for="butter_fat_pct">Butter Fat %</label>
-        <input type="number" step="0.01" id="butter_fat_pct" name="butter_fat_pct"
-               value="{{ supply.butter_fat_pct if supply else '' }}">
-    </div>
-
-    <div class="form-group">
-        <label for="snf_pct">SNF %</label>
-        <input type="number" step="0.01" id="snf_pct" name="snf_pct"
-               value="{{ supply.snf_pct if supply else '' }}">
-    </div>
-
-    <div class="form-actions">
-        <button type="submit" class="btn btn-primary">{{ "Save" if supply else "Create" }}</button>
-        <a href="/supplies" class="btn btn-secondary">Cancel</a>
-    </div>
-</form>
+</section>
 {% endblock %}

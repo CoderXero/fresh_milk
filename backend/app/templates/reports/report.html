@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} — Farm Milk{% endblock %}
+{% block breadcrumb %}Workspace / <a href="/reports">Reports</a> / <b>{{ title }}</b>{% endblock %}
+
+{% block content %}
+<div class="headline">
+    <div class="heading">
+        <h1>{{ title }}</h1>
+        <p>{{ description }}</p>
+    </div>
+    <a class="secondary" href="/reports">← All reports</a>
+</div>
+
+{% if error %}
+<div class="notice err">{{ error }}</div>
+{% endif %}
+
+<section class="panel">
+    <div class="panel-head">
+        <div class="panel-title">{{ title }}<span class="panel-sub">{{ rows|length }} row{{ '' if rows|length == 1 else 's' }}</span></div>
+    </div>
+    {% if rows %}
+    <div class="tablewrap">
+        <table>
+            <thead>
+            <tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr>
+            </thead>
+            <tbody>
+            {% for row in rows %}
+                <tr>{% for c in columns %}<td>{{ row[c] }}</td>{% endfor %}</tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty">No data for this report</div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -188,6 +188,7 @@ async def union_deductions(period: int | None = Query(None), town: str | None = 
 async def daily_intake(period: int | None = Query(None), town: str | None = Query(None),
                        session: AsyncSession = Depends(get_session)):
     from ..models import Supply
+    p = await _resolve_period(session, period, town)
     q = select(Supply)
     if period:
         q = q.where(Supply.period_id == period)
