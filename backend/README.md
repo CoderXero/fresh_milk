@@ -79,4 +79,4 @@ See [`../SPEC.md`](../SPEC.md) §7 (reports) and §8 (REST surface).
 ## Deploy (OpenPAAS)
 
 Deployed as a single service on the `llama` node at port 8095, published at
-`farm-milk.default.openpaas.lan`. See `/home/zero/apps/open_paas/README.md`.
+`farm-milk.default.abafishi.com`. See `/home/zero/apps/open_paas/README.md`.
